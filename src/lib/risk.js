@@ -92,13 +92,16 @@ export function analyzeToken({ info, token, pools } = {}) {
   } else {
     add('honeypot', 'Honeypot', 'unknown', 'No honeypot data available.')
   }
-
+  
   // 7. Holder concentration
   const top10 = num(a.holders?.distribution_percentage?.top_10)
   const count = a.holders?.count
   if (top10 === null) {
     add('holders', 'Holder concentration', 'unknown',
       'Holder data is not available yet. This is common for brand-new tokens.')
+  } else if (a.launchpad_details && a.launchpad_details.completed === false) {
+    add('holders', 'Holder concentration', 'warn',
+      `Top 10 wallets hold ${top10.toFixed(1)}% of supply, but the launchpad itself holds most tokens at this stage, so this number is not reliable yet.`)
   } else {
     const big = count > 100000
     const status = top10 >= (big ? 85 : 60) ? 'danger' : top10 >= (big ? 70 : 40) ? 'warn' : 'ok'
