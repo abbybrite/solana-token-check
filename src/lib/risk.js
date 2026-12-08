@@ -49,10 +49,14 @@ export function analyzeToken({ info, token, pools } = {}) {
         : `Only about ${money(reserve)} is in the pool, so even a small sale can move the price a lot.`)
   }
 
-  // 2. Pool age
-  const created = pool?.pool_created_at ? Date.parse(pool.pool_created_at) : NaN
-  if (!Number.isNaN(created)) {
-    const age = Math.max(0, Date.now() - created)
+  // 2. Pool age (the oldest meaningful pool is the token's real trading age)
+  const allPools = pools?.data ?? []
+  const meaningful = allPools.filter((p) => (num(p.attributes?.reserve_in_usd) ?? 0) >= 1000)
+  const created = (meaningful.length ? meaningful : allPools)
+    .map((p) => Date.parse(p.attributes?.pool_created_at))
+    .filter((t) => !Number.isNaN(t))
+  if (created.length) {
+    const age = Math.max(0, Date.now() - Math.min(...created))
     const hours = age / 3600000
     const status = hours < 24 ? 'danger' : hours < 24 * 7 ? 'warn' : 'ok'
     add('age', 'Pool age', status,
@@ -66,9 +70,17 @@ export function analyzeToken({ info, token, pools } = {}) {
       'Still on its launchpad and not yet on a regular market. Prices swing wildly at this stage.')
   }
 
+    // "Established" = a real coin listed on CoinGecko that is verified or widely held
+  const established =
+    Boolean(a.coingecko_coin_id) &&
+    (a.gt_verified === true || (a.holders?.count ?? 0) > 100000)
+
   // 4. Mint authority
   if (a.mint_authority === 'yes') {
-    add('mint', 'Mint authority', 'danger', 'The creator can still create new tokens, which could crash the price.')
+    add('mint', 'Mint authority', established ? 'ok' : 'danger',
+      established
+        ? 'The issuer can create new tokens. This is normal for a regulated, well-known token like a stablecoin.'
+        : 'The creator can still create new tokens, which could crash the price.')
   } else if (a.mint_authority === 'no') {
     add('mint', 'Mint authority', 'ok', 'No one can create new tokens.')
   } else {
@@ -77,7 +89,10 @@ export function analyzeToken({ info, token, pools } = {}) {
 
   // 5. Freeze authority
   if (a.freeze_authority === 'yes') {
-    add('freeze', 'Freeze authority', 'danger', 'The creator can freeze wallets, so you might not be able to sell.')
+    add('freeze', 'Freeze authority', established ? 'ok' : 'danger',
+      established
+        ? 'The issuer can freeze wallets. This is normal for regulated stablecoins, but good to know.'
+        : 'The creator can freeze wallets, so you might not be able to sell.')
   } else if (a.freeze_authority === 'no') {
     add('freeze', 'Freeze authority', 'ok', 'No one can freeze your tokens.')
   } else {
@@ -92,7 +107,7 @@ export function analyzeToken({ info, token, pools } = {}) {
   } else {
     add('honeypot', 'Honeypot', 'unknown', 'No honeypot data available.')
   }
-  
+
   // 7. Holder concentration
   const top10 = num(a.holders?.distribution_percentage?.top_10)
   const count = a.holders?.count
@@ -121,11 +136,11 @@ export function analyzeToken({ info, token, pools } = {}) {
   if (tx) {
     const buys = tx.buys ?? 0
     const sells = tx.sells ?? 0
-    if (buys + sells < 10) {
+    if (buys + sells < 30) {
       add('pressure', 'Buy vs sell pressure', 'unknown', 'Too few trades in the last hour to judge.')
     } else {
       const ratio = sells / Math.max(buys, 1)
-      const status = ratio >= 2 ? 'danger' : ratio >= 1.3 ? 'warn' : 'ok'
+      const status = ratio >= 3 ? 'danger' : ratio >= 2 ? 'warn' : 'ok'
       add('pressure', 'Buy vs sell pressure', status,
         `${buys} buys and ${sells} sells in the last hour${status === 'ok' ? '.' : '. More people are selling than buying.'}`)
     }
@@ -158,7 +173,7 @@ export function analyzeToken({ info, token, pools } = {}) {
   }
 
   const worst = checks.reduce(
-    (w, c) => (RANK[c.status] > RANK[w] ? c.status : w),
+    (w, c) => (c.status !== 'unknown' && RANK[c.status] > RANK[w] ? c.status : w),
     'ok'
   )
   const verdict =
