@@ -146,9 +146,10 @@ export function analyzeToken({ info, token, pools } = {}) {
     }
   }
 
-  // 10. Number of traders (last 24h)
+  // 10. Number of traders (last 24h). This number comes from a single pool,
+  // so it is only meaningful for smaller tokens.
   const traders = pool?.transactions?.h24?.unique_traders
-  if (typeof traders === 'number') {
+  if (typeof traders === 'number' && (reserve === null || reserve < 100000)) {
     add('traders', 'Trading activity', traders < 20 ? 'warn' : 'ok',
       traders < 20
         ? `Only ${traders} different wallets traded this token in 24 hours.`
@@ -196,4 +197,24 @@ export function analyzeToken({ info, token, pools } = {}) {
     status: worst,
     checks,
   }
+}
+
+  // A fast check for wallet rows, using only the batch market data
+export function quickRisk(h) {
+  if (!h.listed) {
+    return { status: 'unknown', reason: 'No market data found. Could be spam or a very new token.' }
+  }
+  if (h.liquidityUsd === null) {
+    return { status: 'unknown', reason: 'No liquidity data available.' }
+  }
+  if (h.liquidityUsd < 1000) {
+    return { status: 'danger', reason: `Only ${money(h.liquidityUsd)} of liquidity. Hard to sell.` }
+  }
+  if (h.onLaunchpad) {
+    return { status: 'warn', reason: 'Still on its launchpad. Prices swing wildly.' }
+  }
+  if (h.liquidityUsd < 10000) {
+    return { status: 'warn', reason: `Low liquidity (${money(h.liquidityUsd)}).` }
+  }
+  return { status: 'ok', reason: `${money(h.liquidityUsd)} of liquidity.` }
 }

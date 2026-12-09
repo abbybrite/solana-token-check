@@ -1,10 +1,14 @@
 import http from 'node:http'
-import handler from './api/token.js'
+import token from './api/token.js'
+import wallet from './api/wallet.js'
+
+const routes = { '/api/token': token, '/api/wallet': wallet }
 
 http
   .createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost:3001')
-    if (url.pathname !== '/api/token') {
+    const handler = routes[url.pathname]
+    if (!handler) {
       res.statusCode = 404
       return res.end()
     }

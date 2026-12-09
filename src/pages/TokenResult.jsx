@@ -61,7 +61,13 @@ export default function TokenResult() {
         <p className="muted">
           {state.message}. Very new tokens may not be indexed yet, so try again in a few minutes.
         </p>
-        <Link className="button" to="/">Check another token</Link>
+                <p className="muted small">
+          Pasted a wallet address instead of a token address? Use the wallet scanner.
+        </p>
+        <div className="actions" style={{ justifyContent: 'center' }}>
+          <Link className="button" to="/">Check another token</Link>
+          <Link className="button primary" to="/wallet">Scan a wallet instead</Link>
+        </div>
       </div>
     )
   }
