@@ -79,8 +79,8 @@ export function analyzeToken({ info, token, pools } = {}) {
   if (a.mint_authority === 'yes') {
     add('mint', 'Mint authority', established ? 'ok' : 'danger',
       established
-        ? 'The issuer can create new tokens. This is normal for a regulated, well-known token like a stablecoin.'
-        : 'The creator can still create new tokens, which could crash the price.')
+      ? 'The issuer can create new tokens. This is normal for regulated, well-known tokens such as stablecoins and tokenized stocks.'
+      : 'The creator can still create new tokens, which could crash the price.')
   } else if (a.mint_authority === 'no') {
     add('mint', 'Mint authority', 'ok', 'No one can create new tokens.')
   } else {
@@ -91,7 +91,7 @@ export function analyzeToken({ info, token, pools } = {}) {
   if (a.freeze_authority === 'yes') {
     add('freeze', 'Freeze authority', established ? 'ok' : 'danger',
       established
-        ? 'The issuer can freeze wallets. This is normal for regulated stablecoins, but good to know.'
+        ? 'The issuer can freeze wallets. This is normal for regulated issuers such as stablecoins and tokenized stocks, but good to know.'
         : 'The creator can freeze wallets, so you might not be able to sell.')
   } else if (a.freeze_authority === 'no') {
     add('freeze', 'Freeze authority', 'ok', 'No one can freeze your tokens.')
@@ -118,7 +118,7 @@ export function analyzeToken({ info, token, pools } = {}) {
     add('holders', 'Holder concentration', 'warn',
       `Top 10 wallets hold ${top10.toFixed(1)}% of supply, but the launchpad itself holds most tokens at this stage, so this number is not reliable yet.`)
   } else {
-    const big = count > 100000
+    const big = count > 100000 || established
     const status = top10 >= (big ? 85 : 60) ? 'danger' : top10 >= (big ? 70 : 40) ? 'warn' : 'ok'
     add('holders', 'Holder concentration', status,
       `Top 10 wallets hold ${top10.toFixed(1)}% of supply${big ? ' (this can include exchanges)' : ''}.`)
